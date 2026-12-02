@@ -27,14 +27,12 @@ func computeDistance(from rune, to rune, order map[rune]int) int {
 }
 
 func main() {
-	waypoints := map[rune]int{
-		'r': 1,
-		'o': 2,
-		'y': 3,
-		'g': 4,
-		'b': 5,
-		'v': 6,
+	wpList := []rune{'r', 'o', 'y', 'g', 'b', 'v'}
+	waypoints := make(map[rune]int)
+	for i, v := range wpList {
+		waypoints[v] = i + 1
 	}
+
 	line := aoc.Parse("input.txt", func(s string) ([]rune, error) {
 		return []rune(s), nil
 	})[0]
