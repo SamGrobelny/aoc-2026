@@ -6,12 +6,7 @@ import (
 	"github.com/samgrobelny/aoc2026/aoc"
 )
 
-func main() {
-	grid := aoc.Parse("input.txt", func(s string) ([]rune, error) {
-		return []rune(s), nil
-	})
-
-	// part 1
+func part1(grid [][]rune) int {
 	normalSquares := 0
 	for r := range len(grid) {
 		for c := range len(grid[0]) {
@@ -19,23 +14,22 @@ func main() {
 				continue
 			}
 
-			rOff := 1
-			cOff := 1
+			off := 1
 			squareCount := 0
-			for r+rOff < len(grid) && c+cOff < len(grid[0]) {
-				if grid[r+rOff][c] == '#' && grid[r+rOff][c+cOff] == '#' && grid[r][c+cOff] == '#' {
+			for r+off < len(grid) && c+off < len(grid[0]) {
+				if grid[r+off][c] == '#' && grid[r+off][c+off] == '#' && grid[r][c+off] == '#' {
 					squareCount++
 				}
 
-				rOff++
-				cOff++
+				off++
 			}
 			normalSquares += squareCount
 		}
 	}
-	fmt.Printf("part 1: %d\n", normalSquares)
+	return normalSquares
+}
 
-	// part 2
+func part2(grid [][]rune) int {
 	weirdSquares := 0
 	for r := range len(grid) {
 		for c := range len(grid[0]) {
@@ -53,5 +47,15 @@ func main() {
 			weirdSquares += squareCount
 		}
 	}
-	fmt.Printf("part 2: %d\n", weirdSquares)
+	return weirdSquares
+}
+
+func main() {
+	grid := aoc.Parse("input.txt", func(s string) ([]rune, error) {
+		return []rune(s), nil
+	})
+
+	fmt.Printf("part 1: %d\n", part1(grid))
+
+	fmt.Printf("part 2: %d\n", part2(grid))
 }
