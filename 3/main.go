@@ -7,23 +7,26 @@ import (
 )
 
 func part1(grid [][]rune) int {
+	rows := len(grid)
 	normalSquares := 0
-	for r := range len(grid) {
-		for c := range len(grid[0]) {
-			if grid[r][c] != '#' {
-				continue
+	for r := range rows {
+		var treeCols []int
+		for c := range len(grid[r]) {
+			if grid[r][c] == '#' {
+				treeCols = append(treeCols, c)
 			}
+		}
 
-			off := 1
-			squareCount := 0
-			for r+off < len(grid) && c+off < len(grid[0]) {
-				if grid[r+off][c] == '#' && grid[r+off][c+off] == '#' && grid[r][c+off] == '#' {
-					squareCount++
+		for i := 0; i < len(treeCols); i++ {
+			t1 := treeCols[i]
+			for j := i + 1; j < len(treeCols); j++ {
+				t2 := treeCols[j]
+				dist := t2 - t1
+
+				if r+dist < rows && grid[r+dist][t1] == '#' && grid[r+dist][t2] == '#' {
+					normalSquares++
 				}
-
-				off++
 			}
-			normalSquares += squareCount
 		}
 	}
 	return normalSquares
