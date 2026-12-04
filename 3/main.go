@@ -8,7 +8,7 @@ import (
 
 func part1(grid [][]rune) int {
 	rows := len(grid)
-	normalSquares := 0
+	squares := 0
 	for r := range rows {
 		var treeCols []int
 		for c := range len(grid[r]) {
@@ -24,16 +24,16 @@ func part1(grid [][]rune) int {
 				dist := t2 - t1
 
 				if r+dist < rows && grid[r+dist][t1] == '#' && grid[r+dist][t2] == '#' {
-					normalSquares++
+					squares++
 				}
 			}
 		}
 	}
-	return normalSquares
+	return squares
 }
 
 func part2(grid [][]rune) int {
-	weirdSquares := 0
+	squares := 0
 	for r := range len(grid) {
 		for c := range len(grid[0]) {
 			off := 1
@@ -47,10 +47,10 @@ func part2(grid [][]rune) int {
 
 				off++
 			}
-			weirdSquares += squareCount
+			squares += squareCount
 		}
 	}
-	return weirdSquares
+	return squares
 }
 
 func main() {
