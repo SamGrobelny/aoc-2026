@@ -34,7 +34,7 @@ func part1(lines [][]rune) int {
 				qCount++
 			}
 		}
-		if qCount == len(line) || qCount == len(line)-1 {
+		if qCount >= len(line)-1 {
 			totalInstructions += 1
 			continue
 		}
@@ -69,8 +69,14 @@ func part1(lines [][]rune) int {
 	return totalInstructions
 }
 
-func part2(line []rune) int {
-	return -1
+func part2(lines [][]rune) int {
+	compacted := []rune{}
+	for _, l := range lines {
+		compacted = append(compacted, l...)
+	}
+	bigGuy := [][]rune{compacted}
+
+	return part1(bigGuy)
 }
 
 func main() {
@@ -78,13 +84,7 @@ func main() {
 		return []rune(s), nil
 	})
 
-	compacted := []rune{}
-	for _, l := range lines {
-		compacted = append(compacted, l...)
-	}
-	bigGuy := [][]rune{compacted}
-
 	fmt.Printf("part 1: %d\n", part1(lines))
 
-	fmt.Printf("part 2: %d\n", part1(bigGuy))
+	fmt.Printf("part 2: %d\n", part2(lines))
 }
