@@ -78,7 +78,7 @@ func categorize(button string) Button {
 
 	return Button{}
 }
-func calcButton(sum int, button Button) (int, bool) {
+func calcButton(sum int, button Button) int {
 	result := sum
 	switch button.category {
 	case CatValue:
@@ -99,15 +99,15 @@ func calcButton(sum int, button Button) (int, bool) {
 	}
 
 	if result > 9999 {
-		return sum, true
+		return sum
 	}
-	return result, false
+	return result
 }
 
 func calcButtons(buttons []Button) int {
 	result := 0
 	for _, b := range buttons {
-		result, _ = calcButton(result, b)
+		result = calcButton(result, b)
 	}
 	return result
 }
@@ -117,11 +117,7 @@ func findSum(combo []Button, buttons []Button, seen map[int]struct{}, result int
 	sum := calcButtons(combo)
 	for _, b := range buttons {
 		newCombo := append(combo, b)
-		newComboSum, overflowed := calcButton(sum, b)
-
-		if overflowed {
-			continue
-		}
+		newComboSum := calcButton(sum, b)
 
 		_, ok := seen[newComboSum]
 		if !ok {
