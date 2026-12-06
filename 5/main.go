@@ -9,149 +9,139 @@ import (
 	"github.com/samgrobelny/aoc2026/aoc"
 )
 
-type ButtonCat string
+type ButtonKind string
 
 const (
-	CatValue ButtonCat = "value"
-	CatMult  ButtonCat = "mult"
-	CatDiv   ButtonCat = "div"
-	CatSwap  ButtonCat = "swap"
-	CatOct   ButtonCat = "oct"
-	CatBksp  ButtonCat = "bksp"
+	KindAppend    ButtonKind = "append"
+	KindMultiply  ButtonKind = "multiply"
+	KindDivide    ButtonKind = "divide"
+	KindReplace   ButtonKind = "replace"
+	KindOctal     ButtonKind = "octal"
+	KindBackspace ButtonKind = "backspace"
 )
 
-var (
-	catValueRegex = regexp.MustCompile(`^([0-9])$`)
-	catMultRegex  = regexp.MustCompile(`^\*([0-9])$`)
-	catDivRegex   = regexp.MustCompile(`^\/([0-9])$`)
-	catSwapRegex  = regexp.MustCompile(`^([0-9])->([0-9])$`)
-	catOctRegex   = regexp.MustCompile(`^oct$`)
-	catBkspRegex  = regexp.MustCompile(`^bksp$`)
-)
+const unlimited = -1
 
 type Button struct {
-	category ButtonCat
-	values   []int
+	kind ButtonKind
+	args []int
 }
 
-func NewButton(cat ButtonCat, values []int) Button {
+func NewButton(kind ButtonKind, args []int) Button {
 	return Button{
-		category: cat,
-		values:   values,
+		kind: kind,
+		args: args,
 	}
 }
 
-type Modifier struct {
-	cat   ButtonCat
+type buttonPattern struct {
+	kind  ButtonKind
 	regex *regexp.Regexp
 }
 
-func NewModifier(cat ButtonCat, regex *regexp.Regexp) Modifier {
-	return Modifier{cat: cat, regex: regex}
+func newButtonPattern(kind ButtonKind, regex *regexp.Regexp) buttonPattern {
+	return buttonPattern{kind: kind, regex: regex}
 }
 
-var modifiers = []Modifier{
-	NewModifier(CatValue, catValueRegex),
-	NewModifier(CatMult, catMultRegex),
-	NewModifier(CatDiv, catDivRegex),
-	NewModifier(CatSwap, catSwapRegex),
-	NewModifier(CatOct, catOctRegex),
-	NewModifier(CatBksp, catBkspRegex),
+var buttonPatterns = []buttonPattern{
+	newButtonPattern(KindAppend, regexp.MustCompile(`^([0-9])$`)),
+	newButtonPattern(KindMultiply, regexp.MustCompile(`^\*([0-9])$`)),
+	newButtonPattern(KindDivide, regexp.MustCompile(`^\/([0-9])$`)),
+	newButtonPattern(KindReplace, regexp.MustCompile(`^([0-9])->([0-9])$`)),
+	newButtonPattern(KindOctal, regexp.MustCompile(`^oct$`)),
+	newButtonPattern(KindBackspace, regexp.MustCompile(`^bksp$`)),
 }
 
-func categorize(button string) Button {
-	for _, m := range modifiers {
-		if m.regex.MatchString(button) {
-			matches := m.regex.FindStringSubmatch(button)
+func parseButton(label string) Button {
+	for _, p := range buttonPatterns {
+		if p.regex.MatchString(label) {
+			matches := p.regex.FindStringSubmatch(label)
 			matches = matches[1:]
-			values := []int{}
-			for _, m := range matches {
-				value, err := strconv.Atoi(m)
+			args := []int{}
+			for _, arg := range matches {
+				value, err := strconv.Atoi(arg)
 				if err != nil {
 					fmt.Println("error parsing int")
 				}
-				values = append(values, value)
+				args = append(args, value)
 			}
-			return NewButton(m.cat, values)
+			return NewButton(p.kind, args)
 		}
 	}
 
 	return Button{}
 }
-func calcButton(sum int, button Button) int {
-	result := sum
-	switch button.category {
-	case CatValue:
-		result = result*10 + button.values[0]
-	case CatMult:
-		result *= button.values[0]
-	case CatDiv:
-		result /= button.values[0]
-	case CatSwap:
-		str := strconv.Itoa(result)
-		orig := strconv.Itoa(button.values[0])
-		rep := strconv.Itoa(button.values[1])
-		result, _ = strconv.Atoi(strings.ReplaceAll(str, orig, rep))
-	case CatOct:
-		result, _ = strconv.Atoi(strconv.FormatInt(int64(result), 8))
-	case CatBksp:
-		result /= 10
+
+func press(display int, button Button) int {
+	next := display
+	switch button.kind {
+	case KindAppend:
+		next = next*10 + button.args[0]
+	case KindMultiply:
+		next *= button.args[0]
+	case KindDivide:
+		next /= button.args[0]
+	case KindReplace:
+		str := strconv.Itoa(next)
+		from := strconv.Itoa(button.args[0])
+		to := strconv.Itoa(button.args[1])
+		next, _ = strconv.Atoi(strings.ReplaceAll(str, from, to))
+	case KindOctal:
+		next, _ = strconv.Atoi(strconv.FormatInt(int64(next), 8))
+	case KindBackspace:
+		next /= 10
 	}
 
-	if result > 9999 {
-		return sum
+	if next > 9999 {
+		return display
 	}
-	return result
+	return next
 }
 
-func calcButtons(buttons []Button) int {
-	result := 0
+func pressAll(buttons []Button) int {
+	display := 0
 	for _, b := range buttons {
-		result = calcButton(result, b)
+		display = press(display, b)
 	}
-	return result
+	return display
 }
 
-func findSum(combo []Button, buttons []Button, seen map[int]struct{}, result int, depth int) int {
-	// 19034
-	sum := calcButtons(combo)
+func sumReachable(presses []Button, buttons []Button, seen map[int]struct{}, maxPresses int) int {
+	total := 0
+	display := pressAll(presses)
 	for _, b := range buttons {
-		newCombo := append(combo, b)
-		newComboSum := calcButton(sum, b)
+		nextPresses := append(presses, b)
+		next := press(display, b)
 
-		_, ok := seen[newComboSum]
-		if !ok {
-			result += newComboSum
-			seen[newComboSum] = struct{}{}
+		_, alreadySeen := seen[next]
+		if !alreadySeen {
+			total += next
+			seen[next] = struct{}{}
 		}
 
-		if (depth <= 0 && !ok) || len(newCombo) < depth {
-			result += findSum(newCombo, buttons, seen, 0, depth)
+		if (maxPresses == unlimited && !alreadySeen) || len(nextPresses) < maxPresses {
+			total += sumReachable(nextPresses, buttons, seen, maxPresses)
 		}
 	}
-	return result
+	return total
 }
 
-func part1(input []string) int {
+func parseButtons(labels []string) []Button {
 	var buttons []Button
-	for _, b := range input {
-		cat := categorize(b)
-		buttons = append(buttons, cat)
+	for _, label := range labels {
+		buttons = append(buttons, parseButton(label))
 	}
-
-	seen := make(map[int]struct{})
-	return findSum([]Button{}, buttons, seen, 0, 3)
+	return buttons
 }
 
-func part2(input []string) int {
-	var buttons []Button
-	for _, b := range input {
-		cat := categorize(b)
-		buttons = append(buttons, cat)
-	}
-
+func part1(labels []string) int {
 	seen := make(map[int]struct{})
-	return findSum([]Button{}, buttons, seen, 0, -1)
+	return sumReachable([]Button{}, parseButtons(labels), seen, 3)
+}
+
+func part2(labels []string) int {
+	seen := make(map[int]struct{})
+	return sumReachable([]Button{}, parseButtons(labels), seen, unlimited)
 }
 
 func main() {
@@ -162,8 +152,8 @@ func main() {
 	input = strings.ReplaceAll(input, "[", "")
 	input = strings.ReplaceAll(input, "]", "")
 
-	buttons := strings.Fields(input)
+	labels := strings.Fields(input)
 
-	fmt.Printf("part 1: %d\n", part1(buttons))
-	fmt.Printf("part 2: %d\n", part2(buttons))
+	fmt.Printf("part 1: %d\n", part1(labels))
+	fmt.Printf("part 2: %d\n", part2(labels))
 }
