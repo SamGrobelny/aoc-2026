@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/samgrobelny/aoc2026/aoc"
@@ -56,7 +57,7 @@ var traceTimes = map[byte]int{
 func clone(b [][]byte) [][]byte {
 	out := make([][]byte, len(b))
 	for i := range b {
-		out[i] = append([]byte(nil), b[i]...)
+		out[i] = slices.Clone(b[i])
 	}
 	return out
 }
