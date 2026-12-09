@@ -20,27 +20,28 @@ type point struct {
 	c int
 }
 
-var offsets = [][]int{
-	{1, 0},  // down -> down + right = {1, 1}
-	{-1, 0}, // up
-	{0, 1},  // right
-	{0, -1}, // left
+type direction struct {
+	name byte // 'u', 'd', 'l', 'r'
+	r    int
+	c    int
 }
 
-var vertDirs = map[int]string{
-	1:  "d",
-	-1: "u",
+var directions = []direction{
+	{'d', 1, 0},
+	{'u', -1, 0},
+	{'r', 0, 1},
+	{'l', 0, -1},
 }
 
-var horizDirs = map[int]string{
-	1:  "r",
-	-1: "l",
-}
+var opposite = map[byte]byte{'u': 'd', 'd': 'u', 'l': 'r', 'r': 'l'}
 
-var confirmedRelations = [][]string{
-	{"", "|F7", ""},    // rOff == -1
-	{"-FL", "", "-7J"}, // rOff == 0
-	{"", "|LJ", ""},    // rOff == 1
+var connects = map[byte]string{
+	'|': "ud",
+	'-': "lr",
+	'F': "dr",
+	'7': "dl",
+	'L': "ur",
+	'J': "ul",
 }
 
 var traceTimes = map[byte]int{
@@ -52,120 +53,107 @@ var traceTimes = map[byte]int{
 	'J': 13,
 }
 
-func computeTrace(confirmed, possible [][]int) byte {
-	combined := append(confirmed, possible...)
-	key := ""
-	for _, p := range combined {
-		if p[0] == 0 {
-			key += horizDirs[p[1]]
-		} else {
-			key += vertDirs[p[0]]
-		}
+func clone(b [][]byte) [][]byte {
+	out := make([][]byte, len(b))
+	for i := range b {
+		out[i] = append([]byte(nil), b[i]...)
 	}
-
-	var result byte
-	switch key {
-	case "lr", "rl":
-		result = '-'
-	case "ud", "du":
-		result = '|'
-	case "dr", "rd":
-		result = 'F'
-	case "dl", "ld":
-		result = '7'
-	case "ur", "ru":
-		result = 'L'
-	case "ul", "lu":
-		result = 'J'
-	}
-	return result
+	return out
 }
 
-func determineState(origin point, rOff, cOff int, mainboard [][]byte) neighborState {
-	r := origin.r + rOff
-	c := origin.c + cOff
+func shapeFor(dirs []byte) byte {
+	for tile, conn := range connects {
+		if strings.IndexByte(conn, dirs[0]) >= 0 && strings.IndexByte(conn, dirs[1]) >= 0 {
+			return tile
+		}
+	}
+	return 0
+}
 
-	if r >= len(mainboard) || r < 0 {
+func determineState(origin point, d direction, board [][]byte) neighborState {
+	r := origin.r + d.r
+	c := origin.c + d.c
+
+	if r >= len(board) || r < 0 {
 		return stateBlocked
 	}
-	if c >= len(mainboard[0]) || c < 0 {
+	if c >= len(board[0]) || c < 0 {
 		return stateBlocked
 	}
 
-	trace := mainboard[r][c]
-
+	trace := board[r][c]
 	if trace == '.' {
 		return statePossible
 	}
 
-	if strings.IndexByte(confirmedRelations[rOff+1][cOff+1], trace) >= 0 {
+	if strings.IndexByte(connects[trace], opposite[d.name]) >= 0 {
 		return stateConfirmed
 	}
-
 	return stateBlocked
 }
 
-func calculateTime(mainboard [][]byte) int {
-	sum := 0
-	for r := range mainboard {
-		for c := range mainboard[r] {
-			base := traceTimes[mainboard[r][c]]
-			posFactor := 1 + r + 1000*c
-			sum += base * posFactor
+func neighbors(p point, board [][]byte) (confirmed, possible []byte) {
+	for _, d := range directions {
+		switch determineState(p, d, board) {
+		case statePossible:
+			possible = append(possible, d.name)
+		case stateConfirmed:
+			confirmed = append(confirmed, d.name)
 		}
 	}
-	return sum
+	return confirmed, possible
 }
 
-func part1(mainboard [][]byte) int {
+func deduce(board [][]byte) []point {
 	damaged := []point{}
-	for r := range mainboard {
-		for c := range mainboard[r] {
-			if mainboard[r][c] == '.' {
+	for r := range board {
+		for c := range board[r] {
+			if board[r][c] == '.' {
 				damaged = append(damaged, point{r: r, c: c})
 			}
 		}
 	}
 
 	solved := true
-	solvedCount := 0
 	for solved {
 		solved = false
-		undetermined := []point{}
+		unsolved := []point{}
 		for _, p := range damaged {
-			confirmed := [][]int{}
-			possible := [][]int{}
-			for _, o := range offsets {
-				rOff := o[0]
-				cOff := o[1]
+			confirmed, possible := neighbors(p, board)
 
-				state := determineState(p, rOff, cOff, mainboard)
-				switch state {
-				case statePossible:
-					possible = append(possible, []int{rOff, cOff})
-				case stateConfirmed:
-					confirmed = append(confirmed, []int{rOff, cOff})
-				}
-			}
-
-			if len(confirmed) == 2 {
-				mainboard[p.r][p.c] = computeTrace(confirmed, [][]int{})
+			switch {
+			case len(confirmed) == 2:
+				board[p.r][p.c] = shapeFor(confirmed)
 				solved = true
-				solvedCount++
-			} else if len(possible)+len(confirmed) == 2 {
-				mainboard[p.r][p.c] = computeTrace(confirmed, possible)
+			case len(confirmed)+len(possible) == 2:
+				board[p.r][p.c] = shapeFor(append(confirmed, possible...))
 				solved = true
-				solvedCount++
-			} else if len(possible)+len(confirmed) > 2 {
-				undetermined = append(undetermined, p)
+			default:
+				unsolved = append(unsolved, p)
 			}
 		}
-		damaged = undetermined
+		damaged = unsolved
 	}
-	return calculateTime(mainboard)
+	return damaged
 }
 
-func part2(mainboard [][]byte) int {
+func calculateTime(board [][]byte) int {
+	sum := 0
+	for r := range board {
+		for c := range board[r] {
+			sum += traceTimes[board[r][c]] * (1 + r + 1000*c)
+		}
+	}
+	return sum
+}
+
+func part1(board [][]byte) int {
+	deduce(board)
+	return calculateTime(board)
+}
+
+func part2(board [][]byte) int {
+	deduce(board)
 	return -1
 }
 
@@ -178,6 +166,6 @@ func main() {
 		return []byte(s), nil
 	})
 
-	fmt.Printf("part 1: %d\n", part1(mainboard))
-	fmt.Printf("part 2: %d\n", part2(example))
+	fmt.Printf("part 1: %d\n", part1(clone(mainboard)))
+	fmt.Printf("part 2: %d\n", part2(clone(example)))
 }
